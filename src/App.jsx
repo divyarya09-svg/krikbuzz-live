@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { io } from 'socket.io-client'
 import './App.css'
 
-const API = 'http://localhost:5000'
+const API = 'https://krikbuzz-live-api-jmva.onrender.com'
 const MATCH_ID = 'demo'
 
 function App() {
