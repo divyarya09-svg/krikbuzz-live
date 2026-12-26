@@ -13,14 +13,25 @@ const pool = require('./db');
 const app = express();
 const server = http.createServer(app);
 
+// ===============================
+// CORS CONFIGURATION
+// ===============================
+
+const allowedOrigins = process.env.CLIENT_URL
+    ? [process.env.CLIENT_URL, 'http://localhost:5173']
+    : true;
+
 const io = new Server(server, {
     cors: {
-        origin: 'http://localhost:5173',
+        origin: allowedOrigins,
         methods: ['GET', 'POST'],
     },
 });
 
-app.use(cors());
+app.use(cors({
+    origin: allowedOrigins,
+}));
+
 app.use(express.json());
 
 let matchState = {
@@ -973,20 +984,21 @@ io.on('connection', (socket) => {
 // START SERVER
 // ===============================
 
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
 async function startServer() {
     try {
         await initializeDatabase();
 
-        server.listen(PORT, () => {
+        server.listen(PORT, '0.0.0.0', () => {
             console.log(
-                `Krikbuzz Live server running at http://localhost:${PORT}`
+                `Krikbuzz Live server running on port ${PORT}`
             );
         });
 
     } catch (error) {
         console.error('Database initialization failed:', error);
+        process.exit(1);
     }
 }
 
