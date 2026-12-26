@@ -1,3 +1,4 @@
+
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
@@ -804,6 +805,69 @@ app.post(
 // ===============================
 
 async function initializeDatabase() {
+    // 1. MATCHES TABLE
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS matches (
+            match_id VARCHAR(100) PRIMARY KEY,
+            team_name VARCHAR(100) NOT NULL,
+            runs INTEGER DEFAULT 0,
+            wickets INTEGER DEFAULT 0,
+            overs INTEGER DEFAULT 0,
+            balls INTEGER DEFAULT 0,
+            target INTEGER DEFAULT 0,
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+
+    // 2. USERS TABLE
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            username VARCHAR(100) NOT NULL,
+            email VARCHAR(255) UNIQUE NOT NULL,
+            password VARCHAR(255) NOT NULL,
+            role VARCHAR(20) DEFAULT 'fan',
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+
+    // 3. BALLS TABLE
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS balls (
+            id SERIAL PRIMARY KEY,
+            match_id VARCHAR(100) REFERENCES matches(match_id),
+            sequence INTEGER NOT NULL,
+            runs INTEGER DEFAULT 0,
+            wicket BOOLEAN DEFAULT FALSE,
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(match_id, sequence)
+        )
+    `);
+
+    // 4. PREDICTIONS TABLE
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS predictions (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id),
+            match_id VARCHAR(100) REFERENCES matches(match_id),
+            predicted_runs INTEGER NOT NULL,
+            predicted_wickets INTEGER NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+
+    // 5. CHAT MESSAGES TABLE
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS chat_messages (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id),
+            match_id VARCHAR(100) REFERENCES matches(match_id),
+            message TEXT NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+
+    // 6. CREATE DEMO MATCH
     await pool.query(
         `INSERT INTO matches
          (match_id, team_name, runs, wickets, overs, balls, target)
@@ -820,6 +884,7 @@ async function initializeDatabase() {
         ]
     );
 
+    // 7. RESTORE SAVED MATCH
     const matchResult = await pool.query(
         `SELECT team_name, runs, wickets, overs, balls, target
          FROM matches WHERE match_id = $1`,
@@ -840,6 +905,7 @@ async function initializeDatabase() {
         };
     }
 
+    // 8. RESTORE BALL SEQUENCE
     const result = await pool.query(
         `SELECT COALESCE(MAX(sequence), 0) AS last_sequence
          FROM balls WHERE match_id = $1`,
@@ -848,7 +914,8 @@ async function initializeDatabase() {
 
     ballSequence = Number(result.rows[0].last_sequence);
 
-    console.log('PostgreSQL match state restored!');
+    console.log('Neon database tables initialized!');
+    console.log('Neon PostgreSQL match state restored!');
     console.log(
         'Current Score:',
         `${matchState.runs}/${matchState.wickets}`
